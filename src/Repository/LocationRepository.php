@@ -29,13 +29,14 @@ class LocationRepository extends ServiceEntityRepository
     {
         return $this->createQueryBuilder('l')
             ->leftJoin('l.speedLimit', 's')
+            ->addSelect('(COALESCE(l.speed, 0) - COALESCE(s.speedLimit, 100)) AS HIDDEN speedDifference')
             ->andWhere('l.device = :device')
             ->setParameter('device', $device)
             ->andWhere('l.timestamp >= :from')
             ->setParameter('from', $from)
             ->andWhere('l.timestamp <= :to')
             ->setParameter('to', $to)
-            ->orderBy('l.speed - COALESCE(s.speedLimit, 100)', 'DESC')
+            ->orderBy('speedDifference', 'DESC')
             ->setMaxResults(self::MAX_RESULTS)
             ->getQuery()
             ->getResult();
