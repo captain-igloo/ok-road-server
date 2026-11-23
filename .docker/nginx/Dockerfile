@@ -9,7 +9,7 @@ RUN npm ci \
 
 FROM nginx:1.31
 
-COPY .docker/nginx/nginx.conf /etc/nginx/conf.d/
+COPY .docker/nginx/default.conf /etc/nginx/conf.d/
 COPY --from=build /app/public /app/public
 COPY --from=build /app/node_modules/bootstrap/dist/css/bootstrap.min.css /app/public/css/bootstrap.min.css
 

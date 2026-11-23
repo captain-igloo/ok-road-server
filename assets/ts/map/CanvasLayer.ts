@@ -1,4 +1,4 @@
-import geojsonvt, { Features } from 'geojson-vt';
+import GeoJSONVT, { RawFeature } from 'geojson-vt';
 import L from 'leaflet';
 
 import {
@@ -11,7 +11,7 @@ import {
 export default class CanvasLayer extends L.GridLayer {
     private canvasCache: { [key: string]: HTMLCanvasElement } = {};
 
-    private tileIndex?: ReturnType<typeof geojsonvt>;
+    private tileIndex?: GeoJSONVT;
 
     public constructor() {
         super();
@@ -21,12 +21,12 @@ export default class CanvasLayer extends L.GridLayer {
         });
     }
 
-    public setTileIndex(tileIndex: ReturnType<typeof geojsonvt>) {
+    public setTileIndex(tileIndex: GeoJSONVT) {
         this.tileIndex = tileIndex;
         Object.keys(this.canvasCache).forEach((key: string) => {
             const matches = key.match(/^(\d+):(\d+):(\d+)$/);
             if (matches) {
-                const features = this.tileIndex?.getTile(matches[3], matches[1], matches[2])?.features || [];
+                const features = this.tileIndex?.getTileRaw(matches[3], matches[1], matches[2])?.features || [];
                 this.draw(this.canvasCache[key], features);
             }
         });
@@ -39,45 +39,44 @@ export default class CanvasLayer extends L.GridLayer {
         tile.height = size.y;
         const key = `${coords.x}:${coords.y}:${coords.z}`;
         this.canvasCache[key] = tile;
-        const features = this.tileIndex?.getTile(coords.z, coords.x, coords.y)?.features;
+        const features = this.tileIndex?.getTileRaw(coords.z, coords.x, coords.y)?.features;
         if (features) {
             this.draw(tile, features);
         }
         return tile;
     }
 
-    private draw(canvas: HTMLCanvasElement, features: Features) {
+    private draw(canvas: HTMLCanvasElement, features: readonly RawFeature[]) {
         const context = canvas.getContext('2d');
         if (context) {
             context.clearRect(0, 0, canvas.width, canvas.height);
             context.lineWidth = 2;
             features.forEach((feature) => {
-                if (feature.type === 1) {
-                    feature.geometry.forEach((point) => {
-                        context.beginPath();
-                        context?.arc(
-                            point[0] / (GEOJSONVT_EXTENT / TILE_WIDTH),
-                            point[1] / (GEOJSONVT_EXTENT / TILE_HEIGHT),
-                            MARKER_RADIUS,
-                            0,
-                            Math.PI * 2,
-                            true,
-                        );
-                        if (feature.tags?.speedLimit !== undefined) {
-                            if (feature.tags.velocity > feature.tags.speedLimit) {
-                                context.strokeStyle = 'rgba(255, 0, 0, 1)';
-                                context.fillStyle = 'rgba(255, 0, 0, 0.2)';
-                            } else {
-                                context.strokeStyle = 'rgba(0, 128, 0, 1)';
-                                context.fillStyle = 'rgba(0, 128, 0, 0.2)';
-                            }
+                if (feature.type === 4) {
+                    context.beginPath();
+                    context?.arc(
+                        feature.x / (GEOJSONVT_EXTENT / TILE_WIDTH),
+                        feature.y / (GEOJSONVT_EXTENT / TILE_HEIGHT),
+                        MARKER_RADIUS,
+                        0,
+                        Math.PI * 2,
+                        true,
+                    );
+                    const tags = feature.tags as { speedLimit?: number, velocity: number };
+                    if (tags.speedLimit !== undefined) {
+                        if (tags.velocity > tags.speedLimit) {
+                            context.strokeStyle = 'rgba(255, 0, 0, 1)';
+                            context.fillStyle = 'rgba(255, 0, 0, 0.2)';
                         } else {
-                            context.strokeStyle = 'rgba(128, 128, 128, 1)';
-                            context.fillStyle = 'rgba(128, 128, 128, 0.2)';
+                            context.strokeStyle = 'rgba(0, 128, 0, 1)';
+                            context.fillStyle = 'rgba(0, 128, 0, 0.2)';
                         }
-                        context.stroke();
-                        context.fill();
-                    });
+                    } else {
+                        context.strokeStyle = 'rgba(128, 128, 128, 1)';
+                        context.fillStyle = 'rgba(128, 128, 128, 0.2)';
+                    }
+                    context.stroke();
+                    context.fill();
                 }
             });
         }

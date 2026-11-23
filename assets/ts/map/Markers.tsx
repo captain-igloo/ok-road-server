@@ -1,5 +1,5 @@
 import type { GeoJSON } from 'geojson';
-import geojsonvt from 'geojson-vt';
+import GeoJSONVT from 'geojson-vt';
 import { LatLng } from 'leaflet';
 import moment from 'moment';
 import * as React from 'react';
@@ -48,7 +48,7 @@ const pointIntersectsMarker = (
 
 export default function Markers(props: Props) {
     const { features, position } = props;
-    const [tileIndex, setTileIndex] = React.useState<ReturnType<typeof geojsonvt>>();
+    const [tileIndex, setTileIndex] = React.useState<GeoJSONVT>();
     const [canvasLayer, setCanvasLayer] = React.useState<CanvasLayer>();
     const map = ReactLeaflet.useMap();
     const dispatch = useAppDispatch();
@@ -73,32 +73,27 @@ export default function Markers(props: Props) {
             };
             const maxTileX = 2 ** map.getZoom();
             const unwrappedTileX = tileX >= maxTileX ? tileX - maxTileX : tileX;
-            const features = tileIndex.getTile(map.getZoom(), unwrappedTileX, tileY)?.features;
+            const features = tileIndex.getTileRaw(map.getZoom(), unwrappedTileX, tileY)?.features;
 
             const descriptions: string[] = [];
             const featureIdsToHighlight: number[] = [];
             if (features) {
                 features.forEach((feature) => {
-                    if (feature.type === 1) {
-                        feature.geometry.forEach((point) => {
-                            if (pointIntersectsMarker(highlightPointTile, point)) {
-                                const timestamp = feature.tags?.timestamp;
-                                const velocity = feature.tags?.velocity;
-                                if (timestamp !== undefined && velocity !== undefined) {
-                                    let description = `Speed: ${velocity} km/h`;
-                                    const speedLimit = feature.tags?.speedLimit;
-                                    if (speedLimit !== undefined) {
-                                        description += `; Speed Limit: ${speedLimit} km/h`;
-                                    }
-                                    description += `; ${moment(new Date(timestamp * 1000)).format('MMM D YYYY HH:mm')}`;
-                                    descriptions.push(description);
-                                }
-                                const f = props.features[`_${feature.tags?.id}`];
-                                if (f) {
-                                    featureIdsToHighlight.push(f.id);
-                                }
+                    if (feature.type === 4) {
+                        if (pointIntersectsMarker(highlightPointTile, [feature.x, feature.y])) {
+                            const tags = feature.tags as { timestamp: number, velocity: number };
+                            let description = `Speed: ${tags.velocity} km/h`;
+                            const speedLimit = feature.tags?.speedLimit;
+                            if (speedLimit !== undefined) {
+                                description += `; Speed Limit: ${speedLimit} km/h`;
                             }
-                        });
+                            description += `; ${moment(new Date(tags.timestamp * 1000)).format('MMM D YYYY HH:mm')}`;
+                            descriptions.push(description);
+                            const f = props.features[`_${feature.tags?.id}`];
+                            if (f) {
+                                featureIdsToHighlight.push(f.id);
+                            }
+                        }
                     }
                 });
             }
@@ -112,7 +107,7 @@ export default function Markers(props: Props) {
     }, [position, tileIndex]);
 
     React.useEffect(() => {
-        const tileIndex = geojsonvt(convertToGeoJson(features), {
+        const tileIndex = new GeoJSONVT(convertToGeoJson(features), {
             buffer: (GEOJSONVT_EXTENT / TILE_HEIGHT) * MARKER_RADIUS,
             extent: GEOJSONVT_EXTENT,
             maxZoom: 20,
