@@ -1,4 +1,4 @@
-FROM php:8.4-fpm AS build
+FROM php:8.5-fpm AS build
 
 COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
 COPY . /app
@@ -9,7 +9,7 @@ RUN apt update \
     && cp .env.dist .env \
     && composer install --no-dev
 
-FROM php:8.4-fpm
+FROM php:8.5-fpm
 
 COPY bin /app/bin
 COPY composer.json /app/composer.json
@@ -29,7 +29,10 @@ RUN mkdir -p /app/var/cache \
     && chown www-data: /app/var/sessions \
     && apt update \
     && apt install -y libpq-dev \
-    && docker-php-ext-install opcache pdo pdo_pgsql \
-    && apt clean
+    && docker-php-ext-install pdo pdo_pgsql \
+    && apt clean \
+    && echo "opcache.enable=1" > /usr/local/etc/php/conf.d/opcache.ini \
+    && echo "opcache.memory_consumption=256" >> /usr/local/etc/php/conf.d/opcache.ini \
+    && echo "opcache.max_accelerated_files=10000" >> /usr/local/etc/php/conf.d/opcache.ini
 
 WORKDIR /app
